@@ -90,7 +90,6 @@ namespace woop_app {
         }
 
 
-        // nsoaidnaosid
         private void flush_to_db()
         {
             lock (bufferlock)
