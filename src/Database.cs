@@ -89,7 +89,6 @@ namespace woop_app {
             }
         }
 
-        // ajhdsado
         private void flush_to_db()
         {
             lock (bufferlock)
