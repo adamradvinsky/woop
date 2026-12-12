@@ -77,7 +77,7 @@ namespace woop_app {
 
         private int max_buffer = 100;
 
-        // add to a queue that will later then be inserted and flushed
+        // add to a queue that will later then be inserted
         public void add_to_buffer(Row row){
 
             lock( bufferlock ) {
