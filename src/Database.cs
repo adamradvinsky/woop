@@ -9,6 +9,9 @@ namespace woop_app {
 
         private readonly string _connString;
 
+
+        
+        // initialize data base
         public Database(){
 
             Console.WriteLine("creating the database ");
