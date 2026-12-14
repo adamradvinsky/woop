@@ -8,8 +8,6 @@ namespace woop_app {
     public class Database {
 
         private readonly string _connString;
-
-
         
         // initialize data base
         public Database(){
