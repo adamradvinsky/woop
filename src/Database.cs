@@ -11,7 +11,7 @@ namespace woop_app {
         
 
         
-        // initialize data base
+        // initialize data base and set values
         public Database(){
 
             Console.WriteLine("creating the database ");
