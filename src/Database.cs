@@ -5,47 +5,44 @@ using System.Threading;
 namespace woop_app {
     
     // time | heartrate | acceleration | raw bytes
-    public class Database {
+    public class Database : IDisposable{
 
         private readonly string _connString;
-        
+
+        private readonly Timer _flushTimer;
+        private const int FLUSH_INTERVAL_MS = 5000;
+
+        _flushTimer = new Timer(
+            _ => Flush(),
+            null,
+            FLUSH_INTERVAL_MS,
+            FLUSH_INTERVAL_MS
+        );
 
         
         // initialize data base and set values
-        public Database(){
+        public Database()
+        {
+            string folder = Path.Combine(
+                AppContext.BaseDirectory,
+                "data"
+            );
 
-            Console.WriteLine("creating the database ");
-
-            Console.WriteLine("appcontext" + AppContext.BaseDirectory);
-            
-
-            string folder = Path.Combine(AppContext.BaseDirectory, "data");
-            Console.WriteLine("folder" + folder);
-
-            // creates data folder
             Directory.CreateDirectory(folder);
-            
-            string path = Path.Combine(folder, "woop.db");
 
-            Console.WriteLine("data base file path: " + path);
+            string path = Path.Combine(folder, "woop.db");
 
             _connString = $"Data Source={path}";
 
-            using var conn = new SqliteConnection(_connString);
-            conn.Open();
+            InitializeDatabase();
 
-            using var create_table_cmd = conn.CreateCommand();
-            create_table_cmd.CommandText = @"CREATE TABLE IF NOT EXISTS woop (
-                                    time INTEGER PRIMARY KEY,
-                                    hr   INTEGER NOT NULL,
-                                    ax REAL, 
-                                    ay REAL, 
-                                    az REAL,
-                                    raw  BLOB NOT NULL
-                                    );";
-
-            // execute create command
-            create_table_cmd.ExecuteNonQuery();
+            // Flush every 5 seconds.
+            _flushTimer = new Timer(
+                _ => Flush(),
+                null,
+                FLUSH_INTERVAL_MS,
+                FLUSH_INTERVAL_MS
+            );
         }
 
         private List<Row> buffer = new();
@@ -137,6 +134,15 @@ namespace woop_app {
                     Console.WriteLine("db write failed: " + ex.Message);
                 }
             }
+        }
+
+
+        public void Dispose()
+        {
+            _flushTimer.Dispose();
+
+            // Write any remaining samples
+            Flush();
         }
     }
 }
