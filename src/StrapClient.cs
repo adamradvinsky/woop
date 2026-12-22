@@ -21,6 +21,8 @@ namespace woop_app
 {
     public class StrapClient{
 
+
+        // todays commit
         private BleClient bleClient;
         private Database dataBase;
         public Woop woop = new Woop();
