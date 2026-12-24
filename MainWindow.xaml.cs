@@ -1,20 +1,30 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-using Windows.Devices.Bluetooth;
-using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
-using Windows.Storage.Streams;
-
-using Microsoft.UI.Xaml;
-
-// using ble;
-// using strap;
 
 namespace woop_app
 {
+
+
+
+    
+    // DATA MODEL FOR THE hravg GRAPH
+    public class HrAvgPoint
+    {
+        // Local timestamp of the heart rate sample on the selected day (00:00:00 to 23:59:59)
+        public DateTime Timestamp { get; set; }
+
+        // Heart rate value in beats per minute (BPM)
+        public double Bpm { get; set; }
+    }
+
+
+
     public partial class MainWindow : Window
     {
         public event Action<int> ui_Connect_Device;
@@ -22,615 +32,291 @@ namespace woop_app
         private BleClient bleClient;
         private Database dataBase;
         private StrapClient strapClient;
-
-        // WHOOP instance
         private Woop woop;
 
+        // Currently selected day for the hravg graph
+        private DateTime selectedDate = DateTime.Today;
 
-        // =========================================================
-        // CONSTRUCTOR
-        // =========================================================
+        // Cached points for the currently selected day (used on window resize)
+        private List<HrAvgPoint> currentHrAvgPoints = new List<HrAvgPoint>();
 
         public MainWindow()
         {
+
+            // setup xaml
             try
             {
                 InitializeComponent();
             }
             catch (Exception ex)
             {
-                // Inspect ex.InnerException here
-                System.Windows.MessageBox.Show(ex.InnerException?.ToString() ?? ex.ToString());
+                MessageBox.Show(ex.InnerException?.ToString() ?? ex.ToString());
                 throw;
             }
 
+            // subscribe events
             this.Closed += MainWindow_Closed;
             AppDomain.CurrentDomain.ProcessExit += MainWindow_Closed;
             AppDomain.CurrentDomain.UnhandledException += MainWindow_Closed;
 
-            Application currentApp = Application.Current;
-            App myApp = (App)currentApp;
 
+            // set all instances of database, ble client and strapclient
+            App myApp = (App)Application.Current;
             bleClient = myApp.BleClient;
             dataBase = myApp.Database;
             strapClient = myApp.StrapClient;
-
-            /*
-             * IMPORTANT:
-             *
-             * This assumes your StrapClient contains a Woop instance
-             * called "woop".
-             *
-             * If your variable/property has a different name,
-             * change this line.
-             */
             woop = strapClient.woop;
 
-            UpdateWoopInfo();
-            PopulateCommandButtons();
+            // set starting ui
+            UpdateConnectionUi(false, "Disconnected");
+            LoadDay(selectedDate);
+        }
+
+        // DAY SELECTION
+
+        #region Current Day Buttons
+        private void PrevDayButton_Click(object sender, RoutedEventArgs e)
+        {
+            selectedDate = selectedDate.AddDays(-1);
+            LoadDay(selectedDate);
+        }
+
+        private void NextDayButton_Click(object sender, RoutedEventArgs e)
+        {
+            // Prevent navigating into future days
+            if (selectedDate.Date >= DateTime.Today)
+                return;
+
+            selectedDate = selectedDate.AddDays(1);
+            LoadDay(selectedDate);
+        }
+        #endregion
+
+
+        //  load data
+        private void LoadDay(DateTime date)
+        {
+            bool isToday = date.Date == DateTime.Today;
+            SelectedDateText.Text = isToday ? "Today" : date.ToString("ddd, MMM d");
+            SelectedDateSubText.Text = date.ToString("yyyy-MM-dd");
+            NextDayButton.IsEnabled = !isToday;
+
+            // Fetch data from placeholder backend call
+            currentHrAvgPoints = FetchHrAvgFromBackend(date);
+
+            // Update average BPM readout
+            if (currentHrAvgPoints != null && currentHrAvgPoints.Count > 0)
+            {
+                double avg = currentHrAvgPoints.Average(p => p.Bpm);
+                HrAvgValueText.Text = $"{Math.Round(avg)} bpm";
+                HrAvgEmptyText.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                HrAvgValueText.Text = "-- bpm";
+                HrAvgEmptyText.Visibility = Visibility.Visible;
+            }
+
+            DrawHrAvgGraph();
+        }
+
+        // =========================================================
+        // PLACEHOLDER BACKEND FUNCTION (SQLite hook goes here)
+        // =========================================================
+
+        /// <summary>
+        /// Placeholder for querying your SQLite database for a single day's heart rate data.
+        ///
+        /// EXPECTED INPUT:
+        ///   - date (DateTime): The calendar day to query (local time).
+        ///     Query range: [date.Date 00:00:00, date.Date 23:59:59]
+        ///     (For today, only samples up to DateTime.Now will exist, so the line
+        ///      naturally stops at the current time of day.)
+        ///
+        /// EXPECTED OUTPUT:
+        ///   - List&lt;HrAvgPoint&gt;, ordered chronologically by Timestamp (ascending).
+        ///     Each HrAvgPoint needs:
+        ///       * Timestamp (DateTime): local date &amp; time of the sample
+        ///       * Bpm (double): heart rate in beats per minute (e.g., 40–200)
+        ///     Return an empty list if there are no samples for that day.
+        ///
+        /// EXAMPLE BACKEND CALL LATER:
+        ///   return dataBase.GetHeartRateForDate(date.Date);
+        /// </summary>
+        
+        #region Heart Rate Graph
+
+        // get heart rate from backend
+        private List<HrAvgPoint> FetchHrAvgFromBackend(DateTime date)
+        {
+            // TODO: Replace this placeholder with your real SQLite query via dataBase.
+            // Returning empty list for now so the frontend compiles and runs cleanly.
+            return new List<HrAvgPoint>();
+        }
+
+        private void HrAvgGraph_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            DrawHrAvgGraph();
         }
 
 
-        // =========================================================
-        // TEST DATA
-        // =========================================================
-
-        List<string> test = new List<string>
+        // draw hr graph
+        private void DrawHrAvgGraph()
         {
-            "Apple",
-            "Banana",
-            "Cherry",
-            "Date"
-        };
+            double width = HrAvgCanvas.ActualWidth;
+            double height = HrAvgCanvas.ActualHeight;
+
+            if (width <= 0 || height <= 0)
+                return;
+
+            const double padTop = 18;
+            const double padBottom = 18;
+            double usableHeight = Math.Max(1, height - padTop - padBottom);
+
+            // Position guide lines
+            GuideLineTop.X1 = 0; GuideLineTop.X2 = width;
+            GuideLineTop.Y1 = padTop; GuideLineTop.Y2 = padTop;
+
+            GuideLineMid.X1 = 0; GuideLineMid.X2 = width;
+            GuideLineMid.Y1 = padTop + usableHeight / 2.0;
+            GuideLineMid.Y2 = padTop + usableHeight / 2.0;
+
+            GuideLineBottom.X1 = 0; GuideLineBottom.X2 = width;
+            GuideLineBottom.Y1 = height - padBottom; GuideLineBottom.Y2 = height - padBottom;
+
+            Canvas.SetTop(HrMinLabel, height - padBottom - 14);
+
+            // Center empty message if needed
+            Canvas.SetLeft(HrAvgEmptyText, (width - 180) / 2.0);
+            Canvas.SetTop(HrAvgEmptyText, (height - 16) / 2.0);
+
+            HrAvgPolyline.Points.Clear();
+
+            if (currentHrAvgPoints == null || currentHrAvgPoints.Count == 0)
+                return;
+
+            // Dynamic Y-axis bounds with a small margin
+            double minBpm = Math.Floor((currentHrAvgPoints.Min(p => p.Bpm) - 5) / 5.0) * 5.0;
+            double maxBpm = Math.Ceiling((currentHrAvgPoints.Max(p => p.Bpm) + 5) / 5.0) * 5.0;
+            if (maxBpm <= minBpm) maxBpm = minBpm + 10;
+
+            HrMinLabel.Text = minBpm.ToString("0");
+            HrMaxLabel.Text = maxBpm.ToString("0");
+
+            const double minutesInDay = 1440.0; // 12am to 12am
+            var points = new PointCollection();
+
+            foreach (var sample in currentHrAvgPoints.OrderBy(p => p.Timestamp))
+            {
+                double minutesSinceMidnight = sample.Timestamp.TimeOfDay.TotalMinutes;
+                double x = (minutesSinceMidnight / minutesInDay) * width;
+
+                double normalizedY = (sample.Bpm - minBpm) / (maxBpm - minBpm);
+                double y = (height - padBottom) - (normalizedY * usableHeight);
+
+                points.Add(new Point(x, y));
+            }
+
+            HrAvgPolyline.Points = points;
+        }
 
 
-        // =========================================================
-        // CONNECT BUTTON
-        // =========================================================
+      
+        #endregion
 
-        private async void ConnectButton_Click(
-            object sender,
-            RoutedEventArgs e)
+
+
+
+
+
+        #region Connect Button
+        
+        // onclick connect button
+        private void ConnectButton_Click(object sender, RoutedEventArgs e)
         {
-            Console.WriteLine(
-                "bleClient is null: " +
-                (bleClient == null)
-            );
-
             ConnectButton.IsEnabled = false;
-
             bleClient.Pairable_Devices_Add += updatePairableDevices;
-
             bleClient.ScanForDevice();
 
-            StatusText.Foreground = Brushes.Yellow;
-            StatusText.Text = "Scanning...";
+            UpdateConnectionUi(false, "Scanning...", Colors.Yellow);
         }
 
-
-        // =========================================================
-        // SEND HELLO BUTTON
-        // =========================================================
-
-        private void SendHelloButton_Click(
-            object sender,
-            RoutedEventArgs e)
-        {
-            Console.WriteLine(
-                "Send Hello button clicked"
-            );
-
-            StatusText.Text = "Sending Hello...";
-            StatusText.Foreground = Brushes.Yellow;
-
-            // Send Hello command
-            strapClient.Send_Hello();
-
-            Console.WriteLine("HELLO");
-
-            StatusText.Text = "Hello sent";
-            StatusText.Foreground = Brushes.LightGreen;
-
-            UpdateWoopInfo();
-        }
-
-
-        // =========================================================
-        // WHOOP COMMANDS (auto-generated from WhoopCommands enum)
-        // =========================================================
-
-        /*
-         * Builds one button per value in the WhoopCommands enum
-         * (defined in strap / StrapClient.cs) and drops them into
-         * the CommandsPanel WrapPanel in the XAML.
-         *
-         * To add a new command: add a value to the WhoopCommands
-         * enum in StrapClient.cs and rebuild. A matching button
-         * shows up here automatically - no other changes needed.
-         */
-        private void PopulateCommandButtons()
-        {
-            if (CommandsPanel == null)
-                return;
-
-            CommandsPanel.Children.Clear();
-
-            foreach (WhoopCommands cmd in Enum.GetValues(typeof(WhoopCommands)))
-            {
-                // green fn
-                Button btn = new Button
-                {
-                    Content = cmd.ToString(),
-                    Tag = cmd,
-                    Margin = new Thickness(4),
-                    Padding = new Thickness(10, 5, 10, 5),
-                    Background = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x22)),
-                    Foreground = Brushes.White
-                };
-
-                btn.Click += CommandButton_Click;
-
-                CommandsPanel.Children.Add(btn);
-            }
-        }
-
-        private async void Get_Data_Range(object sender, RoutedEventArgs e){
-            await strapClient.Get_Data();
-
-        }
-
-
-        
-
-        /*
-         * Every auto-generated command button routes here. The
-         * WhoopCommands value it represents is stashed in Tag,
-         * so this one handler works for every command, present
-         * and future.
-         */
-        private async void CommandButton_Click(
-            object sender,
-            RoutedEventArgs e)
-        {
-            Button btn = (Button)sender;
-            WhoopCommands cmd = (WhoopCommands)btn.Tag;
-
-            Console.WriteLine(
-                "Sending command: " + cmd + " (" + (int)cmd + ")"
-            );
-
-            StatusText.Text = "Sending " + cmd + "...";
-            StatusText.Foreground = Brushes.Yellow;
-
-
-            // veygi
-            // mandic is the goat
-            try
-            {
-                // Requires a Send_Command(WhoopCommands) method on
-                // StrapClient - see the snippet provided alongside
-                // this file.
-                bool success = await strapClient.Send_Command(cmd, 0x00);
-
-                StatusText.Text = success ? cmd + " sent" : cmd + " failed";
-                StatusText.Foreground = success ? Brushes.LightGreen : Brushes.Red;
-            }
-            catch (System.Exception ex)
-            {
-                Console.WriteLine(
-                    "Error sending command " + cmd + ": " + ex.Message
-                );
-
-                StatusText.Text = "Command error";
-                StatusText.Foreground = Brushes.Red;
-            }
-
-            UpdateWoopInfo();
-        }
-
-
-        // =========================================================
-        // REFRESH WOOP BUTTON
-        // =========================================================
-
-        private void RefreshWoopButton_Click(
-            object sender,
-            RoutedEventArgs e)
-        {
-            Console.WriteLine(
-                "Refreshing Woop information..."
-            );
-
-            UpdateWoopInfo();
-        }
-
-
-        // =========================================================
-        // STATUS TEXT
-        // =========================================================
-
-        public void changeStatusText(string new_text)
-        {
-            Console.WriteLine(
-                "trying to change it to: " + new_text
-            );
-
-            StatusText.Text = new_text;
-        }
-
-
-        // =========================================================
-        // WOOP INFORMATION
-        // =========================================================
-
-        private void UpdateWoopInfo()
-        {
-            if (WoopInfoText == null)
-                return;
-
-            if (woop == null)
-            {
-                WoopInfoText.Text =
-                    "========== WOOP ==========\n\n" +
-                    "Woop instance is NULL.\n\n" +
-                    "Make sure StrapClient is creating a Woop instance.";
-                
-                return;
-            }
-
-
-            // -----------------------------------------------------
-            // CMD TO STRAP
-            // -----------------------------------------------------
-
-            string cmdToStrapInfo;
-
-            if (woop.CMD_TO_STRAP == null)
-            {
-                cmdToStrapInfo = "NULL";
-            }
-            else
-            {
-                cmdToStrapInfo =
-                    $"UUID: {woop.CMD_TO_STRAP.Uuid}\n" +
-                    $"Properties: {woop.CMD_TO_STRAP.CharacteristicProperties}\n" +
-                    $"Handle: {woop.CMD_TO_STRAP.AttributeHandle}";
-            }
-
-
-            // -----------------------------------------------------
-            // DEVICE
-            // -----------------------------------------------------
-
-            string deviceInfo;
-
-            if (woop.device == null)
-            {
-                deviceInfo = "NULL";
-            }
-            else
-            {
-                deviceInfo =
-                    $"Name: {woop.device.Name}\n" +
-                    $"Connection Status: {woop.device.ConnectionStatus}\n" +
-                    $"Bluetooth Address: {woop.device.BluetoothAddress:X}";
-            }
-
-
-            // -----------------------------------------------------
-            // WOOP INFORMATION
-            // -----------------------------------------------------
-
-            string woopInformation;
-
-            if (woop.woop_information == null)
-            {
-                woopInformation = "NULL";
-            }
-            else
-            {
-                woopInformation =
-                    $"Name: {woop.woop_information.Name}\n" +
-                    $"ID: {woop.woop_information.Id}\n" +
-                    $"Kind: {woop.woop_information.Kind}\n" +
-                    $"Is Enabled: {woop.woop_information.IsEnabled}";
-            }
-
-
-            // -----------------------------------------------------
-            // CUSTOM SERVICE
-            // -----------------------------------------------------
-
-            string customServiceInfo;
-
-            if (woop.custom_service == null)
-            {
-                customServiceInfo = "NULL";
-            }
-            else
-            {
-                customServiceInfo =
-                    $"UUID: {woop.custom_service.Uuid}\n" +
-                    $"Attribute Handle: {woop.custom_service.AttributeHandle}";
-            }
-
-
-            // -----------------------------------------------------
-            // SERVICES
-            // -----------------------------------------------------
-
-            string servicesInfo;
-
-            if (woop.services == null)
-            {
-                servicesInfo = "NULL";
-            }
-            else
-            {
-                servicesInfo =
-                    $"Status: {woop.services.Status}\n" +
-                    $"Services Found: {woop.services.Services.Count}";
-            }
-
-
-            // -----------------------------------------------------
-            // COMBINE EVERYTHING
-            // -----------------------------------------------------
-
-            WoopInfoText.Text =
-                "==================================================\n" +
-                "                    WOOP INSTANCE\n" +
-                "==================================================\n\n" +
-
-                "CMD_TO_STRAP\n" +
-                "--------------------------------------------------\n" +
-                cmdToStrapInfo +
-                "\n\n" +
-
-                "DEVICE\n" +
-                "--------------------------------------------------\n" +
-                deviceInfo +
-                "\n\n" +
-
-                "WOOP_INFORMATION\n" +
-                "--------------------------------------------------\n" +
-                woopInformation +
-                "\n\n" +
-
-                "CUSTOM_SERVICE\n" +
-                "--------------------------------------------------\n" +
-                customServiceInfo +
-                "\n\n" +
-
-                "SERVICES\n" +
-                "--------------------------------------------------\n" +
-                servicesInfo +
-                "\n";
-        }
-
-
-        // =========================================================
-        // HEART RATE
-        // =========================================================
-
-        private void HeartRateCharacteristic_ValueChanged(
-            GattCharacteristic sender,
-            GattValueChangedEventArgs args)
-        {
-            double bpm = 5;
-
-            Dispatcher.Invoke(
-                () => UpdateHeartRate(bpm)
-            );
-        }
-
-
-        private void SimulationTimer_Tick(
-            object sender,
-            EventArgs e)
-        {
-            int bpm = 6;
-
-            UpdateHeartRate(bpm);
-        }
-
-
-        private void UpdateHeartRate(double bpm)
-        {
-            // TODO:
-            // Update heart rate UI here.
-        }
-
-
-        // =========================================================
-        // BLE DEVICE DISCOVERY
-        // =========================================================
-
-        private void updatePairableDevices(
-            DeviceInformation newDevice)
+        // update frontend list of pairable devices
+        private void updatePairableDevices(DeviceInformation newDevice)
         {
             if (!Pairable_Devices.Dispatcher.CheckAccess())
             {
-                Pairable_Devices.Dispatcher.Invoke(
-                    () => updatePairableDevices(newDevice)
-                );
-
+                Pairable_Devices.Dispatcher.Invoke(() => updatePairableDevices(newDevice));
                 return;
             }
 
             Pairable_Devices.Items.Add(newDevice);
         }
 
-
-        // =========================================================
-        // SERVICES
-        // =========================================================
-
-        private void printServices()
-        {
-            UpdateWoopInfo();
-        }
-
-
-        // =========================================================
-        // DEVICE SELECTION / CONNECTION
-        // =========================================================
-
-        private async void Pairable_Devices_SelectionChanged(
-            object sender,
-            SelectionChangedEventArgs e)
+        // try pairing with clicked device
+        private async void Pairable_Devices_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (Pairable_Devices.SelectedItem == null)
                 return;
 
-
-            DeviceInformation selectedDevice =
-                (DeviceInformation)Pairable_Devices.SelectedItem;
-
-
-            Console.WriteLine(
-                "the selected item is: " +
-                selectedDevice.Name
-            );
-
-
+            DeviceInformation selectedDevice = (DeviceInformation)Pairable_Devices.SelectedItem;
             Pairable_Devices.IsEnabled = false;
-
-            StatusText.Text = "Connecting...";
-            StatusText.Foreground = Brushes.Yellow;
-
+            UpdateConnectionUi(false, "Connecting...", Colors.Yellow);
 
             try
             {
-                bool isConnected =
-                    await bleClient.ConnectDevice(
-                        selectedDevice
-                    );
-
+                bool isConnected = await bleClient.ConnectDevice(selectedDevice);
 
                 if (isConnected)
                 {
-                    StatusText.Text = "Connected";
-                    StatusText.Foreground =
-                        Brushes.LightGreen;
-
-                    Console.WriteLine(
-                        "we connected baby"
-                    );
-
-                    /*
-                     * Refresh the Woop instance after connection.
-                     *
-                     * This is useful if StrapClient creates/populates
-                     * the Woop object during ConnectDevice().
-                     */
-
                     woop = strapClient.woop;
-
-                    UpdateWoopInfo();
+                    UpdateConnectionUi(true, $"Connected: {selectedDevice.Name}", Color.FromRgb(0x22, 0xC5, 0x5E));
                 }
                 else
                 {
-                    StatusText.Text = "Failed";
-                    StatusText.Foreground =
-                        Brushes.Red;
-
-                    Console.WriteLine(
-                        "we couldnt connect"
-                    );
-
-                    UpdateWoopInfo();
+                    UpdateConnectionUi(false, "Failed to connect", Color.FromRgb(0xEF, 0x44, 0x44));
                 }
             }
-            catch (System.Exception ex)
+            catch (Exception ex)
             {
-                Console.WriteLine(
-                    "Connection error: " +
-                    ex.Message
-                );
-
-                StatusText.Text =
-                    "Connection error";
-
-                StatusText.Foreground =
-                    Brushes.Red;
-
-                WoopInfoText.Text =
-                    "Connection error:\n\n" +
-                    ex.Message;
+                Console.WriteLine("Connection error: " + ex.Message);
+                UpdateConnectionUi(false, "Connection error", Color.FromRgb(0xEF, 0x44, 0x44));
             }
             finally
             {
                 Pairable_Devices.IsEnabled = true;
+                ConnectButton.IsEnabled = true;
             }
         }
 
-
-        // =========================================================
-        // WINDOW CLOSED
-        // =========================================================
-
-        private async void MainWindow_Closed(
-            object sender,
-            object args)
+        // show successful or failed connection
+        private void UpdateConnectionUi(bool isConnected, string message, Color? colorOverride = null)
         {
-            // TODO:
-            // Save application state and stop any background
-            // BLE operations here.
+            Color color = colorOverride ?? (isConnected
+                ? Color.FromRgb(0x22, 0xC5, 0x5E)
+                : Color.FromRgb(0xEF, 0x44, 0x44));
+
+            var brush = new SolidColorBrush(color);
+            StatusDot.Fill = brush;
+            StatusText.Foreground = brush;
+            StatusText.Text = message;
+
+            // Show the WHOOP image when connected
+            WoopImageContainer.Visibility = isConnected ? Visibility.Visible : Visibility.Collapsed;
         }
+
+
+        #endregion
+
+
+
+        #region Close window
+
+        private void MainWindow_Closed(object sender, object args)
+        {
+            // TODO: Save state / stop background BLE operations
+        }
+
+        #endregion
     }
 }
-/*
-
-        
-<!-- <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <Border Grid.Column="0" BorderBrush="White" BorderThickness="2" Margin="5">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="REST" Foreground="Gray" FontSize="16" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="RestValueText" Text="--%" Foreground="LightGreen" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
-
-            <Border Grid.Column="1" BorderBrush="White" BorderThickness="2" Margin="5">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="CHARGE" Foreground="Gray" FontSize="16" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="ChargeValueText" Text="--%" Foreground="Cyan" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
-
-            <Border Grid.Column="2" BorderBrush="White" BorderThickness="2" Margin="5">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="EFFORT" Foreground="Gray" FontSize="16" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="EffortValueText" Text="--" Foreground="Orange" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
-        </Grid> -->
-      
-      
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <Border Grid.Column="0" BorderBrush="White" BorderThickness="2" Margin="5">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="HEART RATE" Foreground="Gray" FontSize="14" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="HeartRateText" Text="-- bpm" Foreground="Red" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
-
-            <Border Grid.Column="1" BorderBrush="White" BorderThickness="2" Margin="5">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="HRV" Foreground="Gray" FontSize="14" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="HrvText" Text="-- ms" Foreground="Yellow" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
-        </Grid>-->
-        */

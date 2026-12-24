@@ -137,37 +137,37 @@ namespace woop_app
             Console.WriteLine("SETTING UP THE CONFIGS");
 
 
-            foreach(var config in WhoopData.Configs){
+            // foreach(var config in WhoopData.Configs){
                 
-                Console.WriteLine("setting config: " + config.Key + " with value: " + config.Value);
-                List<byte> payload = new List<byte>();
+            //     Console.WriteLine("setting config: " + config.Key + " with value: " + config.Value);
+            //     List<byte> payload = new List<byte>();
 
 
-                // add name as bytes
-                byte[] stringbytes = Encoding.ASCII.GetBytes(config.Key);
-                payload.AddRange(stringbytes);
+            //     // add name as bytes
+            //     byte[] stringbytes = Encoding.ASCII.GetBytes(config.Key);
+            //     payload.AddRange(stringbytes);
 
-                while(payload.Count < 32)
-                    payload.Add(0);
+            //     while(payload.Count < 32)
+            //         payload.Add(0);
 
-                // set 32nd byte to a 1
-                payload.Add((byte)config.Value);
+            //     // set 32nd byte to a 1
+            //     payload.Add((byte)config.Value);
                 
-                // last 7 bytes are padding 
-                while(payload.Count < 40)
-                    payload.Add(0);
+            //     // last 7 bytes are padding 
+            //     while(payload.Count < 40)
+            //         payload.Add(0);
 
-                try
-                {
-                    bool result = await Send_Command(WhoopCommands.Set_Config, 0x01, 0x23, payload.ToArray());
-                    Console.WriteLine("the result " + result);
-                }
-                catch (System.Exception)
-                {
+            //     try
+            //     {
+            //         bool result = await Send_Command(WhoopCommands.Set_Config, 0x01, 0x23, payload.ToArray());
+            //         Console.WriteLine("the result " + result);
+            //     }
+            //     catch (System.Exception)
+            //     {
                     
-                    throw;
-                }
-            }
+            //         throw;
+            //     }
+            // }
 
             Console.WriteLine("have set the configs");
 

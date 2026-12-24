@@ -12,12 +12,12 @@ namespace woop_app {
         private readonly Timer _flushTimer;
         private const int FLUSH_INTERVAL_MS = 5000;
 
-        _flushTimer = new Timer(
-            _ => Flush(),
-            null,
-            FLUSH_INTERVAL_MS,
-            FLUSH_INTERVAL_MS
-        );
+        // _flushTimer = new Timer(
+        //     _ => Flush(),
+        //     null,
+        //     FLUSH_INTERVAL_MS,
+        //     FLUSH_INTERVAL_MS
+        // );
 
         
         // initialize data base and set values
@@ -34,15 +34,15 @@ namespace woop_app {
 
             _connString = $"Data Source={path}";
 
-            InitializeDatabase();
+            //InitializeDatabase();
 
             // Flush every 5 seconds.
-            _flushTimer = new Timer(
-                _ => Flush(),
-                null,
-                FLUSH_INTERVAL_MS,
-                FLUSH_INTERVAL_MS
-            );
+            // _flushTimer = new Timer(
+            //     _ => Flush(),
+            //     null,
+            //     FLUSH_INTERVAL_MS,
+            //     FLUSH_INTERVAL_MS
+            // );
         }
 
         private List<Row> buffer = new();
@@ -90,6 +90,9 @@ namespace woop_app {
             }
         }
         
+
+
+        // add rest charge and strain so easily can find when loading 
         private void flush_to_db()
         {
             lock (bufferlock)
@@ -142,7 +145,7 @@ namespace woop_app {
             _flushTimer.Dispose();
 
             // Write any remaining samples
-            Flush();
+            //Flush();
         }
     }
 }
