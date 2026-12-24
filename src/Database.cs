@@ -1,3 +1,4 @@
+
 using Microsoft.Data.Sqlite;
 using System.IO;
 using System.Threading;
@@ -7,19 +8,20 @@ namespace woop_app {
     // time | heartrate | acceleration | raw bytes
     public class Database : IDisposable{
 
+
+        private readonly Lock bufferlock = new();
+
+        private int max_buffer = 100;
+
         private readonly string _connString;
 
         private readonly Timer _flushTimer;
         private const int FLUSH_INTERVAL_MS = 5000;
 
-        // _flushTimer = new Timer(
-        //     _ => Flush(),
-        //     null,
-        //     FLUSH_INTERVAL_MS,
-        //     FLUSH_INTERVAL_MS
-        // );
-
         
+        private List<Row> buffer = new();
+
+
         // initialize data base and set values
         public Database()
         {
@@ -27,55 +29,40 @@ namespace woop_app {
                 AppContext.BaseDirectory,
                 "data"
             );
-
             Directory.CreateDirectory(folder);
 
             string path = Path.Combine(folder, "woop.db");
 
             _connString = $"Data Source={path}";
 
-            //InitializeDatabase();
-
-            // Flush every 5 seconds.
-            // _flushTimer = new Timer(
-            //     _ => Flush(),
-            //     null,
-            //     FLUSH_INTERVAL_MS,
-            //     FLUSH_INTERVAL_MS
-            // );
+            Console.WriteLine("created database");
+            InitializeDatabase();
         }
 
-        private List<Row> buffer = new();
 
-        // // insert into database
-        // public void insert(Row s){
-        //     using var conn = new SqliteConnection(_connString);
-        //     conn.Open();
-        //     using var insert_cmd = conn.CreateCommand();
-        //     insert_cmd.CommandText = @"INSERT OR IGNORE INTO woop (time, hr, ax, ay, az, raw)
-        //                       VALUES ($time, $hr, $ax, $ay, $az, $raw)";
+        private void InitializeDatabase()
+        {
+            using var conn = new SqliteConnection(_connString);
+            conn.Open();
 
-            
-        //     // lock buffer
-        //     foreach (var s in buffer)
-        //     {
-        //         insert_cmd.Parameters.AddWithValue("$time", s.time);
+            using var cmd = conn.CreateCommand();
 
-        //         insert_cmd.Parameters.AddWithValue("$hr", s.hr);
-            
-        //         insert_cmd.Parameters.AddWithValue("$ax", s.ax);
-        //         insert_cmd.Parameters.AddWithValue("$ax", s.ay);
-        //         insert_cmd.Parameters.AddWithValue("$ax", s.az);
-                
-        //         insert_cmd.Parameters.AddWithValue("$raw", s.bytes);
-        //         insert_cmd.ExecuteNonQuery();
-        //     }
-        // }
+            cmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS woop (
+                    time INTEGER PRIMARY KEY,
+                    hr INTEGER,
+                    ax REAL,
+                    ay REAL,
+                    az REAL,
+                    raw BLOB
+                );
+            ";
 
+            cmd.ExecuteNonQuery();
 
-        private readonly Lock bufferlock = new();
+            Console.WriteLine("Database initialized!");
+        }
 
-        private int max_buffer = 100;
 
 
         // add to a queue that will later then be inserted 
@@ -84,20 +71,19 @@ namespace woop_app {
             lock( bufferlock ) {
                 buffer.Add(row);
 
-                if(buffer.Count() > max_buffer) 
-                    flush_to_db();
-
+                // if(buffer.Count() > max_buffer)
+                //     flush_to_db();
             }
         }
         
 
 
         // add rest charge and strain so easily can find when loading 
-        private void flush_to_db()
+        public void flush_to_db()
         {
             lock (bufferlock)
             {
-                Console.WriteLine("flush ");
+                Console.WriteLine("flush " + DateTime.Now);
                 if (buffer.Count == 0) return;
 
                 try
@@ -142,8 +128,7 @@ namespace woop_app {
 
         public void Dispose()
         {
-            _flushTimer.Dispose();
-
+            //flush_to_db();
             // Write any remaining samples
             //Flush();
         }

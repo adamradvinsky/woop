@@ -68,6 +68,7 @@ namespace woop_app
 
             if(subbedToChars){
                 Console.WriteLine("strap activated");
+                await Get_Data();
 
             } else {
                 Console.WriteLine("unable to activate strap");
@@ -183,18 +184,12 @@ namespace woop_app
             await Send_Command(WhoopCommands.Get_Historical, 0x00);
         }
 
-        public async Task Echo_Data(IBuffer buffer){
+        public async Task Echo_Data(IBuffer buffer, int start, int length){
             
-            byte[] payload = new byte[8];
+            byte[] frame = buffer.ToArray();
+            byte[] endPayload = frame.AsSpan(start , length).ToArray();
 
-            using(Stream stream = buffer.AsStream()){
-
-                stream.Seek(13, SeekOrigin.Begin);
-
-                stream.Read(payload, 0, 8);
-            }
-
-            await Send_Command(WhoopCommands.Echo, 0x01, 0x2f, payload);
+            await Send_Command(WhoopCommands.Echo, 0x01, 0x2f, endPayload);
 
             return;
         }
@@ -288,22 +283,65 @@ namespace woop_app
 
         public event Action<Row>? R22Received;
 
-        private void addR22(IBuffer data)
+        private void frame_metadata(IBuffer data){
+
+            byte[] frame = data.ToArray();
+            
+            switch(frame[10]){
+
+                case 0x01:
+                    Console.WriteLine("HISTORY_START");
+                    // save data
+                    // start database
+
+                break;
+
+                case 0x02:
+                    Console.WriteLine("HISTORY_END");
+                    // flush
+                    // echo bytes 21 - 28
+                    Echo_Data(data, 21, 8);
+                    dataBase.flush_to_db();
+
+                break;
+
+                case 0x03:
+                    Console.WriteLine("HISTORY_COMPLETE");
+                    // close db 
+                break;
+            }
+
+        }
+
+
+        private void frame_r22(IBuffer data)
         {
-            byte[] f = data.ToArray();
+            byte[] frame = data.ToArray();
 
             // only the 112-byte HR + accel records (124 bytes on the wire)
-            if (f.Length != 124 || (f[10] != 0x80 && f[10] != 0x82)) return;
+            if (frame.Length != 124 || (frame[10] != 0x80 && frame[10] != 0x82)) return;
 
-            uint  time = BitConverter.ToUInt32(f, 15);   // spec 7  + 8
-            int   hr   = f[22];                          // spec 14 + 8
-            float ax   = BitConverter.ToSingle(f, 37);   // spec 37 + 8
-            float ay   = BitConverter.ToSingle(f, 41);   // spec 41 + 8
-            float az   = BitConverter.ToSingle(f, 45);   // spec 45 + 8
 
-            var row = new Row(time, hr, ax, ay, az, f);
 
-            Console.WriteLine(time + " : " + hr + " : " + ax + " : " + ay + " : " + az);        // tell anyone listening
+            uint  time = BitConverter.ToUInt32(frame, 15);   // spec 7  + 8
+            int   hr   = frame[22];                          // spec 14 + 8
+            float ax   = BitConverter.ToSingle(frame, 37);   // spec 37 + 8
+            float ay   = BitConverter.ToSingle(frame, 41);   // spec 41 + 8
+            float az   = BitConverter.ToSingle(frame, 45);   // spec 45 + 8
+
+            var row = new Row(time, hr, ax, ay, az, frame);
+
+
+            uint a = BitConverter.ToUInt32(frame, 15);
+
+            DateTime sampleDate =
+                DateTimeOffset.FromUnixTimeSeconds(a).ToLocalTime().DateTime;
+
+            Console.WriteLine(
+                //$"Raw timestamp: {a} | Sample date: {sampleDate}"
+            );
+
+            //Console.WriteLine(time + " : " + hr + " : " + ax + " : " + ay + " : " + az);        // tell anyone listening
             dataBase.add_to_buffer(row);   // turn back on when you're ready
         }
 
@@ -324,19 +362,21 @@ namespace woop_app
             byte type = frame[8];
 
 
-            if (type == 0x2F)
+
+            switch (type)
             {
-                Console.WriteLine("r22 packet: " + BitConverter.ToString(data));
-                // add to db
-                addR22(args.CharacteristicValue);
+                case 0x2F:
+                    // r22 packet
+                    frame_r22(args.CharacteristicValue);
+                break;
 
-            } else if(type == 0x31){
-                //Console.WriteLine("status packet: " + BitConverter.ToString(data));
-                // Console.Write("status ");
-                Echo_Data(args.CharacteristicValue);
+                case 0x31:
+                    // metadata 
+                    frame_metadata(args.CharacteristicValue);
+                break;
+
+
             }
-
-
 
             //Console.WriteLine("sender uuid: " + sender.Uuid + "\n" +  BitConverter.ToString(data));
         }

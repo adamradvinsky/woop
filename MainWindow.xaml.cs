@@ -8,11 +8,7 @@ using System.Windows.Media;
 using Windows.Devices.Enumeration;
 
 namespace woop_app
-{
-
-
-
-    
+{   
     // DATA MODEL FOR THE hravg GRAPH
     public class HrAvgPoint
     {
@@ -144,6 +140,8 @@ namespace woop_app
         ///   return dataBase.GetHeartRateForDate(date.Date);
         /// </summary>
         
+        
+        
         #region Heart Rate Graph
 
         // get heart rate from backend
@@ -159,6 +157,7 @@ namespace woop_app
             DrawHrAvgGraph();
         }
 
+        // get the average 5 min and turn it into an array and give it to this function
 
         // draw hr graph
         private void DrawHrAvgGraph()

@@ -21,8 +21,6 @@ namespace woop_app
         }
 
     
-
-
         private Guid whoop_custom_service_uuid = new Guid("fd4b0001-cce1-4033-93ce-002d5875f58a");
 
         public event Action<BluetoothLEDevice> Connected;
@@ -41,13 +39,6 @@ namespace woop_app
             Console.WriteLine("BLE CLIENT CREATED");
         }
 
-        // cartman
-        // chicken pot pie
-        // no KITTY
-        // moianositnoast
-        // cdiasodasdasdj
-        // no kitty my chicken pot pie
-
         public void startDeviceWatcher(){
             string[] requestedProperties = { "System.Devices.Aep.DeviceAddress", "System.Devices.Aep.IsConnected" };
             
@@ -64,7 +55,6 @@ namespace woop_app
             Console.WriteLine("Device Watcher has started");
             deviceWatcher.Start();
             Console.WriteLine("Device Watcher has finished");
-
         }
 
 
@@ -119,12 +109,7 @@ namespace woop_app
             return false;
         }
     
-
-
-
-        private void DeviceWatcher_Added(DeviceWatcher deviceWatcher, DeviceInformation deviceInformation){
-
-          
+        private void DeviceWatcher_Added(DeviceWatcher deviceWatcher, DeviceInformation deviceInformation){      
             //Console.WriteLine("number: " + devices + "  id: " + deviceInformation.Id + " name: " + deviceInformation.Name);
             //device_ids.Add(deviceInformation);
             //device_list.Add(deviceInformation.Name);
@@ -133,9 +118,6 @@ namespace woop_app
                 Pairable_Devices_Add?.Invoke(deviceInformation);
             }
             //devices++;
-            
-
-
         }
 
         static void DeviceWatcher_Updated(DeviceWatcher deviceWatcher, DeviceInformationUpdate deviceInformation){
