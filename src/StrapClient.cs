@@ -179,7 +179,6 @@ namespace woop_app
 
         public async Task Get_Data(){
             // ask for data
-            
             Console.WriteLine("sending historical");
             await Send_Command(WhoopCommands.Get_Historical, 0x00);
         }
@@ -283,6 +282,8 @@ namespace woop_app
 
         public event Action<Row>? R22Received;
 
+
+
         private void frame_metadata(IBuffer data){
 
             byte[] frame = data.ToArray();
@@ -308,6 +309,8 @@ namespace woop_app
                 case 0x03:
                     Console.WriteLine("HISTORY_COMPLETE");
                     // close db 
+                    // start cleanup
+                                        
                 break;
             }
 
@@ -346,7 +349,6 @@ namespace woop_app
         }
 
 
-
         private void Characteristic_ValueChanged(GattCharacteristic sender, GattValueChangedEventArgs args){
             //Console.WriteLine("the value changed twin !");
 
@@ -360,7 +362,6 @@ namespace woop_app
             byte[] frame = args.CharacteristicValue.ToArray();
 
             byte type = frame[8];
-
 
 
             switch (type)
