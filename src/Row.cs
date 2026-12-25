@@ -1,7 +1,6 @@
 namespace woop_app
 {
 
-    
     public class Row{
 
         public long time;

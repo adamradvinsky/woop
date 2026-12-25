@@ -6,7 +6,7 @@ using System.Threading;
 namespace woop_app {
     
     // time | heartrate | acceleration | raw bytes
-    public class Database : IDisposable{
+    public class Database{
 
 
         private readonly Lock bufferlock = new();
@@ -70,14 +70,9 @@ namespace woop_app {
 
             lock( bufferlock ) {
                 buffer.Add(row);
-
-                // if(buffer.Count() > max_buffer)
-                //     flush_to_db();
             }
         }
         
-
-
         // add rest charge and strain so easily can find when loading 
         public void flush_to_db()
         {
@@ -126,11 +121,59 @@ namespace woop_app {
         }
 
 
-        public void Dispose()
-        {
-            //flush_to_db();
-            // Write any remaining samples
-            //Flush();
+        // function to get the 5 minute average of smthn 
+
+        // for a full day its 288 ints
+        public double[] get_5_min_average(DateOnly utcDay){
+            Console.WriteLine(utcDay);
+            Console.WriteLine("5min avg");
+
+            // query it get average and set it to the int
+            
+            const int BucketCount = 288;
+            const long DaySeconds = 86400;
+            const long BucketSeconds = 300;
+
+            double[] arr = new double[BucketCount];
+
+            long dayStart = new DateTimeOffset(utcDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+            long dayEnd = dayStart + DaySeconds;
+
+
+            using var conn = new SqliteConnection(_connString);
+            conn.Open();
+
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+                SELECT
+                    CAST((time - @dayStart) / @bucketSec AS INTEGER) AS bucket,
+                    AVG(hr) AS avg_hr
+                FROM woop
+                WHERE time >= @dayStart
+                AND time <  @dayEnd
+                AND hr IS NOT NULL
+                AND hr > 0
+                GROUP BY bucket
+                ORDER BY bucket;";
+
+            cmd.Parameters.AddWithValue("@dayStart", dayStart);
+            cmd.Parameters.AddWithValue("@dayEnd", dayEnd);
+            cmd.Parameters.AddWithValue("@bucketSec", BucketSeconds);
+
+            
+            Console.WriteLine("queried....");
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                int bucket = reader.GetInt32(0);
+                if (bucket is >= 0 and < BucketCount && !reader.IsDBNull(1))
+                {
+                    arr[bucket] = reader.GetDouble(1);
+                }
+            }
+
+            return arr;
         }
     }
 }

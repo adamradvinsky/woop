@@ -14,6 +14,4 @@ namespace woop_app
         Echo = 0x17
         
     }
-
-  
 }

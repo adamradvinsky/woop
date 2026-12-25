@@ -69,7 +69,6 @@ namespace woop_app
         }
 
         // DAY SELECTION
-
         #region Current Day Buttons
         private void PrevDayButton_Click(object sender, RoutedEventArgs e)
         {
@@ -87,6 +86,32 @@ namespace woop_app
             LoadDay(selectedDate);
         }
         #endregion
+
+
+        #region test button
+
+        private void TestButton_Click(object sender, RoutedEventArgs e){
+            
+
+            double[] fiveminavg = dataBase.get_5_min_average(DateOnly.FromDateTime(selectedDate));
+            
+            int i = 0;
+            foreach (var item in fiveminavg)
+            {
+                Console.WriteLine(i + " 5minaverage: " + item);
+                i++;
+            }
+
+            DrawHrAvgGraph(fiveminavg);
+        }
+
+        #endregion
+
+
+
+
+
+
 
 
         //  load data
@@ -113,7 +138,7 @@ namespace woop_app
                 HrAvgEmptyText.Visibility = Visibility.Visible;
             }
 
-            DrawHrAvgGraph();
+            //DrawHrAvgGraph();
         }
 
         // =========================================================
@@ -154,13 +179,13 @@ namespace woop_app
 
         private void HrAvgGraph_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            DrawHrAvgGraph();
+            //DrawHrAvgGraph();
         }
 
         // get the average 5 min and turn it into an array and give it to this function
 
         // draw hr graph
-        private void DrawHrAvgGraph()
+        public void DrawHrAvgGraph(double[] fiveMinAverages)
         {
             double width = HrAvgCanvas.ActualWidth;
             double height = HrAvgCanvas.ActualHeight;
@@ -184,33 +209,57 @@ namespace woop_app
             GuideLineBottom.Y1 = height - padBottom; GuideLineBottom.Y2 = height - padBottom;
 
             Canvas.SetTop(HrMinLabel, height - padBottom - 14);
-
-            // Center empty message if needed
             Canvas.SetLeft(HrAvgEmptyText, (width - 180) / 2.0);
             Canvas.SetTop(HrAvgEmptyText, (height - 16) / 2.0);
 
             HrAvgPolyline.Points.Clear();
 
-            if (currentHrAvgPoints == null || currentHrAvgPoints.Count == 0)
+            // Collect valid (non-zero, non-NaN) samples
+            if (fiveMinAverages == null || fiveMinAverages.Length == 0)
+            {
+                HrAvgValueText.Text = "-- bpm";
+                HrAvgEmptyText.Visibility = Visibility.Visible;
                 return;
+            }
 
-            // Dynamic Y-axis bounds with a small margin
-            double minBpm = Math.Floor((currentHrAvgPoints.Min(p => p.Bpm) - 5) / 5.0) * 5.0;
-            double maxBpm = Math.Ceiling((currentHrAvgPoints.Max(p => p.Bpm) + 5) / 5.0) * 5.0;
+            var validValues = fiveMinAverages
+                .Where(v => !double.IsNaN(v) && v > 0)
+                .ToList();
+
+            if (validValues.Count == 0)
+            {
+                HrAvgValueText.Text = "-- bpm";
+                HrAvgEmptyText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            HrAvgEmptyText.Visibility = Visibility.Collapsed;
+
+            // Update overall average readout
+            HrAvgValueText.Text = $"{Math.Round(validValues.Average())} bpm";
+
+            // Dynamic Y-axis bounds rounded to the nearest 5 bpm with a small margin
+            double minBpm = Math.Floor((validValues.Min() - 5) / 5.0) * 5.0;
+            double maxBpm = Math.Ceiling((validValues.Max() + 5) / 5.0) * 5.0;
             if (maxBpm <= minBpm) maxBpm = minBpm + 10;
 
             HrMinLabel.Text = minBpm.ToString("0");
             HrMaxLabel.Text = maxBpm.ToString("0");
 
-            const double minutesInDay = 1440.0; // 12am to 12am
+            // Plot each valid 5-minute bucket across the full width (288 slots)
+            const double totalSlots = 288.0;
             var points = new PointCollection();
 
-            foreach (var sample in currentHrAvgPoints.OrderBy(p => p.Timestamp))
+            for (int i = 0; i < fiveMinAverages.Length; i++)
             {
-                double minutesSinceMidnight = sample.Timestamp.TimeOfDay.TotalMinutes;
-                double x = (minutesSinceMidnight / minutesInDay) * width;
+                double bpm = fiveMinAverages[i];
 
-                double normalizedY = (sample.Bpm - minBpm) / (maxBpm - minBpm);
+                // Skip missing/future intervals (0 or NaN)
+                if (double.IsNaN(bpm) || bpm <= 0)
+                    continue;
+
+                double x = (i / (totalSlots - 1)) * width;
+                double normalizedY = (bpm - minBpm) / (maxBpm - minBpm);
                 double y = (height - padBottom) - (normalizedY * usableHeight);
 
                 points.Add(new Point(x, y));

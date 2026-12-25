@@ -374,11 +374,7 @@ namespace woop_app
                     // metadata 
                     frame_metadata(args.CharacteristicValue);
                 break;
-
-
             }
-
-            //Console.WriteLine("sender uuid: " + sender.Uuid + "\n" +  BitConverter.ToString(data));
         }
 
 
@@ -434,32 +430,3 @@ namespace woop_app
 }
 
 
-
-
-
-            // byte flags = data[0];
-            // bool is16Bit = (flags & 0x1) == 1;
-            // int offset = 1;
-
-            // //Console.WriteLine(string.Join(", ", data));
-            // ushort heartRate;
-
-            // if (is16Bit)
-            // {
-            //     Console.WriteLine("16 bit hr");
-            //     // uses 2 bytes for HR
-            //     byte a = data[1];
-            //     byte b = data[2];
-            //     heartRate = (UInt16)((a << 8) | b);
-
-            //     offset += 2;
-            // } else {
-            //     // uses 1 byte for HR 
-            //     Console.WriteLine("8 bit hr");
-
-            //     heartRate = data[offset];
-            //     offset++;
-            // }
-
-            // Console.WriteLine("HR: " + heartRate);
-            // //HeartRateUpdated?.Invoke(heartRate);

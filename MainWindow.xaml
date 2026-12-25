@@ -15,6 +15,7 @@
             <RowDefinition Height="Auto"/>
             <!-- hravg Heart Rate Graph Section -->
             <RowDefinition Height="*"/>
+
             <!-- WHOOP Connection Section (bottom) -->
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
@@ -223,6 +224,8 @@
             </Grid>
         </Border>
 
+
+
         <!-- ===================================================== -->
         <!-- 4. WHOOP CONNECTION SECTION (BOTTOM)                  -->
         <!-- ===================================================== -->
@@ -279,20 +282,34 @@
                              SelectionChanged="Pairable_Devices_SelectionChanged"/>
                 </StackPanel>
 
-                <!-- Connect Button -->
-                <Button x:Name="ConnectButton"
-                        Grid.Column="2"
-                        Content="Connect to WHOOP"
-                        Width="160"
-                        Height="40"
-                        Margin="16,0,0,0"
-                        VerticalAlignment="Center"
-                        Background="#22C55E"
-                        Foreground="Black"
-                        FontWeight="Bold"
-                        BorderThickness="0"
-                        Click="ConnectButton_Click"/>
+            <!-- Buttons (Connect + Test) -->
+                <StackPanel Grid.Column="2"
+                            Orientation="Vertical"
+                            VerticalAlignment="Center"
+                            Margin="16,0,0,0">
+                    <Button x:Name="ConnectButton"
+                            Content="Connect to WHOOP"
+                            Width="160"
+                            Height="38"
+                            Margin="0,0,0,8"
+                            Background="#22C55E"
+                            Foreground="Black"
+                            FontWeight="Bold"
+                            BorderThickness="0"
+                            Click="ConnectButton_Click"/>
+
+                    <Button x:Name="TestButton"
+                            Content="Test Data"
+                            Width="160"
+                            Height="32"
+                            Background="#2A2A2A"
+                            Foreground="#E5E5E5"
+                            BorderBrush="#444444"
+                            BorderThickness="1"
+                            Click="TestButton_Click"/>
+                </StackPanel>
             </Grid>
         </Border>
+
     </Grid>
 </Window>
