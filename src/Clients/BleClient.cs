@@ -29,7 +29,6 @@ namespace woop_app
 
         
         public event Action<GattDeviceServicesResult> Got_Services;
-
         public event Action<DeviceInformation>? Pairable_Devices_Add;
            
         static List<DeviceInformation> device_ids = new List<DeviceInformation>();
@@ -58,7 +57,7 @@ namespace woop_app
         }
 
 
-        public async Task ScanForDevice(){
+        public void ScanForDevice(){
             startDeviceWatcher();
         }
 

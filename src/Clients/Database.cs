@@ -29,8 +29,6 @@ namespace woop_app
         private readonly string _connString;
         private readonly string _statsConnString;
 
-        private readonly Timer _flushTimer;
-        private const int FLUSH_INTERVAL_MS = 5000;
 
         private List<Row> buffer = new();
 
@@ -54,6 +52,12 @@ namespace woop_app
             InitializeStatsDatabase();
         }
 
+
+        // time
+        // hr
+        // ax, ay, az
+        // raw bytes for reading
+
         private void InitializeReadingsDatabase()
         {
             using var conn = new SqliteConnection(_connString);
@@ -75,6 +79,13 @@ namespace woop_app
             Console.WriteLine("Readings database initialized!");
         }
 
+
+        // time
+        // sleep score
+        // charge score
+        // strain score
+        // hr avg 
+        // hrv 
         private void InitializeStatsDatabase()
         {
             using var conn = new SqliteConnection(_statsConnString);
@@ -88,7 +99,7 @@ namespace woop_app
                     charge INTEGER NOT NULL,
                     strain INTEGER NOT NULL,
                     hrv INTEGER NOT NULL,
-                    hr_buckets BLOB NOT NULL
+                    hr_avg BLOB NOT NULL
                 );
             ";
 
@@ -96,7 +107,7 @@ namespace woop_app
             Console.WriteLine("Stats database initialized!");
         }
 
-        // public void SaveStats(
+        // public void saveStats(
         //     long time,
         //     int sleepScore,
         //     int charge,
@@ -110,7 +121,7 @@ namespace woop_app
         //     if (hrBuckets.Length != BucketCount)
         //         throw new ArgumentException($"Expected {BucketCount} buckets, got {hrBuckets.Length}.", nameof(hrBuckets));
 
-        //     byte[] blob = EncodeIntArray(hrBuckets);
+        //     //byte[] blob = EncodeIntArray(hrBuckets);
 
         //     using var conn = new SqliteConnection(_statsConnString);
         //     conn.Open();
@@ -171,17 +182,53 @@ namespace woop_app
         // add dummy phone app that streams to the database and it sends over to the main one on a pc 
         // and then it sets up the values and the phone app is basically just visual
         
+        public int calculate_ChargeScore(){
+            
+            return -1;
+        }
+
+        public int calculate_SleepScore(){
+            
+            return -1;
+        }
+
+        public int calculate_StrainScore(){
+            
+            return -1;
+        }
+
+        public int calculate_HRV(){
+            return -1;
+        }
+
 
         // function that goes through the readings database and sees if there is old stuff to convert
         public void cleanup_readings(){
+            
+            // see if can archive a day
 
-        // convert into sleep score
-        // convert into strain score
-        // convert into charge score
-        // get the 5 min average heartrate double[]
+            long time = 0;
 
-        // adds to entry in stats database
-        // deletes that days entries
+            // convert into sleep score
+            int sleep = calculate_SleepScore();
+
+            // convert into strain score
+            int strain = calculate_StrainScore();
+            
+            // convert into charge score
+            int charge = calculate_ChargeScore();
+            
+            // convert into heart rate variablity
+            int hrv = calculate_HRV();
+
+            // get the 5 min average heartrate double[]
+            //int[] fiveminavg = get_5_min_average();
+
+
+
+            //saveStats(time, sleep, charge, strain, hrv, fiveminavg);
+            // adds to entry in stats database
+            // deletes that days entries
 
 
         }
@@ -191,7 +238,7 @@ namespace woop_app
 
 
 
-        #region readings database functions
+        #region sensor readings database functions
         // add to a queue that will later then be inserted
         public void add_to_buffer(Row row)
         {
@@ -253,7 +300,7 @@ namespace woop_app
         #region ui functions
         // function to get the 5 minute average of smthn
         // for a full day its 288 ints
-        public double[] get_5_min_average(DateOnly utcDay)
+        public int[] get_5_min_average(DateOnly utcDay)
         {
             Console.WriteLine(utcDay);
             Console.WriteLine("5min avg");
@@ -261,7 +308,7 @@ namespace woop_app
             const long DaySeconds = 86400;
             const long BucketSeconds = 300;
 
-            double[] arr = new double[BucketCount];
+            int[] arr = new int[BucketCount];
 
             long dayStart = new DateTimeOffset(utcDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
             long dayEnd = dayStart + DaySeconds;
@@ -294,7 +341,7 @@ namespace woop_app
                 int bucket = reader.GetInt32(0);
                 if (bucket is >= 0 and < BucketCount && !reader.IsDBNull(1))
                 {
-                    arr[bucket] = reader.GetDouble(1);
+                    arr[bucket] = reader.GetInt32(1);
                 }
             }
 

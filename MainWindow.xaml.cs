@@ -25,9 +25,8 @@ namespace woop_app
     {
         public event Action<int> ui_Connect_Device;
 
-        private BleClient bleClient;
-        private Database dataBase;
-        private StrapClient strapClient;
+
+        private ClientManager manager;
         private Woop woop;
 
         // Currently selected day for the hravg graph
@@ -58,10 +57,8 @@ namespace woop_app
 
             // set all instances of database, ble client and strapclient
             App myApp = (App)Application.Current;
-            bleClient = myApp.BleClient;
-            dataBase = myApp.Database;
-            strapClient = myApp.StrapClient;
-            woop = strapClient.woop;
+            manager = myApp.manager;
+            woop = manager.woop;
 
             // set starting ui
             UpdateConnectionUi(false, "Disconnected");
@@ -93,25 +90,19 @@ namespace woop_app
         private void TestButton_Click(object sender, RoutedEventArgs e){
             
 
-            double[] fiveminavg = dataBase.get_5_min_average(DateOnly.FromDateTime(selectedDate));
+            // int[] fiveminavg = manager.dataBase.get_5_min_average(DateOnly.FromDateTime(selectedDate));
             
-            int i = 0;
-            foreach (var item in fiveminavg)
-            {
-                Console.WriteLine(i + " 5minaverage: " + item);
-                i++;
-            }
+            // int i = 0;
+            // foreach (var item in fiveminavg)
+            // {
+            //     Console.WriteLine(i + " 5minaverage: " + item);
+            //     i++;
+            // }
 
-            DrawHrAvgGraph(fiveminavg);
+            // DrawHrAvgGraph(fiveminavg);
         }
 
         #endregion
-
-
-
-
-
-
 
 
         //  load data
@@ -141,30 +132,6 @@ namespace woop_app
             //DrawHrAvgGraph();
         }
 
-        // =========================================================
-        // PLACEHOLDER BACKEND FUNCTION (SQLite hook goes here)
-        // =========================================================
-
-        /// <summary>
-        /// Placeholder for querying your SQLite database for a single day's heart rate data.
-        ///
-        /// EXPECTED INPUT:
-        ///   - date (DateTime): The calendar day to query (local time).
-        ///     Query range: [date.Date 00:00:00, date.Date 23:59:59]
-        ///     (For today, only samples up to DateTime.Now will exist, so the line
-        ///      naturally stops at the current time of day.)
-        ///
-        /// EXPECTED OUTPUT:
-        ///   - List&lt;HrAvgPoint&gt;, ordered chronologically by Timestamp (ascending).
-        ///     Each HrAvgPoint needs:
-        ///       * Timestamp (DateTime): local date &amp; time of the sample
-        ///       * Bpm (double): heart rate in beats per minute (e.g., 40–200)
-        ///     Return an empty list if there are no samples for that day.
-        ///
-        /// EXAMPLE BACKEND CALL LATER:
-        ///   return dataBase.GetHeartRateForDate(date.Date);
-        /// </summary>
-        
         
         
         #region Heart Rate Graph
@@ -185,7 +152,7 @@ namespace woop_app
         // get the average 5 min and turn it into an array and give it to this function
 
         // draw hr graph
-        public void DrawHrAvgGraph(double[] fiveMinAverages)
+        public void DrawHrAvgGraph(int[] fiveMinAverages)
         {
             double width = HrAvgCanvas.ActualWidth;
             double height = HrAvgCanvas.ActualHeight;
@@ -274,27 +241,25 @@ namespace woop_app
 
 
 
-
-
-
         #region Connect Button
         
         // onclick connect button
         private void ConnectButton_Click(object sender, RoutedEventArgs e)
         {
             ConnectButton.IsEnabled = false;
-            bleClient.Pairable_Devices_Add += updatePairableDevices;
-            bleClient.ScanForDevice();
+            manager.bc_new_pairable_device += ui_UpdatePairableDevices;
+            manager.ScanForDevice();
 
             UpdateConnectionUi(false, "Scanning...", Colors.Yellow);
         }
 
+
         // update frontend list of pairable devices
-        private void updatePairableDevices(DeviceInformation newDevice)
+        private void ui_UpdatePairableDevices(DeviceInformation newDevice)
         {
             if (!Pairable_Devices.Dispatcher.CheckAccess())
             {
-                Pairable_Devices.Dispatcher.Invoke(() => updatePairableDevices(newDevice));
+                Pairable_Devices.Dispatcher.Invoke(() => ui_UpdatePairableDevices(newDevice));
                 return;
             }
 
@@ -313,11 +278,11 @@ namespace woop_app
 
             try
             {
-                bool isConnected = await bleClient.ConnectDevice(selectedDevice);
+                bool isConnected = await manager.ConnectDevice(selectedDevice);
 
                 if (isConnected)
                 {
-                    woop = strapClient.woop;
+                    woop = manager.woop;
                     UpdateConnectionUi(true, $"Connected: {selectedDevice.Name}", Color.FromRgb(0x22, 0xC5, 0x5E));
                 }
                 else
@@ -352,7 +317,6 @@ namespace woop_app
             // Show the WHOOP image when connected
             WoopImageContainer.Visibility = isConnected ? Visibility.Visible : Visibility.Collapsed;
         }
-
 
         #endregion
 

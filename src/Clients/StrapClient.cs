@@ -21,35 +21,26 @@ namespace woop_app
 {
     public class StrapClient{
 
+        ClientManager manager;
 
-        // todays commit
-        private BleClient bleClient;
-        private Database dataBase;
-        public Woop woop = new Woop();
+        private Woop woop;
 
 
+        // events
+        public event Action? history_complete;
         
-        public StrapClient(BleClient bleClient, Database db){
+
+
+        public StrapClient(ClientManager manager){
            Console.WriteLine("created the strap client");
-           this.bleClient = bleClient;
-           this.dataBase = db;
 
-           
-            Console.WriteLine(woop.test);
+            this.manager = manager;
+            woop = manager.woop;
 
-           bleClient.Connected += ActivateStrap;
+
+
+            manager.bleClient.Connected += ActivateStrap;
         }
-
-        // public enum WhoopCommands
-        // {
-        //     broski,
-        //     cowabunga,
-        //     skibidi,
-        //     Buzz = 67,
-        //     Get_Clock = 11,
-        //     Get_Battery = 26,
-        //     GET_BODY_LOCATION_AND_STATUS = 84
-        // }
 
 
         public async void ActivateStrap(BluetoothLEDevice deviceinfo){
@@ -122,56 +113,13 @@ namespace woop_app
                 Console.WriteLine("asdsada");
                 GattCommunicationStatus result = await woop.CMD_TO_STRAP.WriteValueAsync(data, GattWriteOption.WriteWithResponse);
                 Console.WriteLine("sent data and the result is: " + result);
-                //await Set_Config();
+                
             }
             catch (System.Exception)
             {
                 
                 throw;
             }
-        }
-        // bro holy cow im so busy
-
-        public async Task Set_Config(){
-           
-            await Task.Delay(5000);
-            Console.WriteLine("SETTING UP THE CONFIGS");
-
-
-            // foreach(var config in WhoopData.Configs){
-                
-            //     Console.WriteLine("setting config: " + config.Key + " with value: " + config.Value);
-            //     List<byte> payload = new List<byte>();
-
-
-            //     // add name as bytes
-            //     byte[] stringbytes = Encoding.ASCII.GetBytes(config.Key);
-            //     payload.AddRange(stringbytes);
-
-            //     while(payload.Count < 32)
-            //         payload.Add(0);
-
-            //     // set 32nd byte to a 1
-            //     payload.Add((byte)config.Value);
-                
-            //     // last 7 bytes are padding 
-            //     while(payload.Count < 40)
-            //         payload.Add(0);
-
-            //     try
-            //     {
-            //         bool result = await Send_Command(WhoopCommands.Set_Config, 0x01, 0x23, payload.ToArray());
-            //         Console.WriteLine("the result " + result);
-            //     }
-            //     catch (System.Exception)
-            //     {
-                    
-            //         throw;
-            //     }
-            // }
-
-            Console.WriteLine("have set the configs");
-
         }
        
 
@@ -302,14 +250,13 @@ namespace woop_app
                     // flush
                     // echo bytes 21 - 28
                     Echo_Data(data, 21, 8);
-                    dataBase.flush_to_db();
+                    manager.dataBase.flush_to_db();
 
                 break;
 
                 case 0x03:
                     Console.WriteLine("HISTORY_COMPLETE");
-                    // close db 
-                    // start cleanup
+                    history_complete?.Invoke();
                                         
                 break;
             }
@@ -345,7 +292,7 @@ namespace woop_app
             );
 
             //Console.WriteLine(time + " : " + hr + " : " + ax + " : " + ay + " : " + az);        // tell anyone listening
-            dataBase.add_to_buffer(row);   // turn back on when you're ready
+            manager.dataBase.add_to_buffer(row);   // turn back on when you're ready
         }
 
 
