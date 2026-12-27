@@ -22,6 +22,8 @@ namespace woop_app{
 
         public Woop woop = new Woop();
 
+
+        // day
         private DateTime selectedDate = DateTime.Today;
         
 
@@ -62,19 +64,28 @@ namespace woop_app{
 
 
         #region the date
+        // on day change functions so they can load that days chargesleepstrain on change 
 
         public DateTime getDay(){
             
             return selectedDate;
         }
 
+        public void addDay(int i){
+            selectedDate = selectedDate.AddDays(i);
+            // update charge/sleep/whatever
+        }
+
+        public void changeDay(DateTime newDay){
+            selectedDate = newDay;
+            // update charge/sleep/whatever
+        }
+
+
+
         #endregion
 
-
-        
-        
-
-
+                
 
 
         public void handlePairableDevices(DeviceInformation info){

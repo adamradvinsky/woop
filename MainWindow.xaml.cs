@@ -67,21 +67,25 @@ namespace woop_app
 
         // DAY SELECTION
         #region Current Day Buttons
+
+
         private void PrevDayButton_Click(object sender, RoutedEventArgs e)
         {
-            selectedDate = selectedDate.AddDays(-1);
-            LoadDay(selectedDate);
+            manager.addDay(-1);
+            LoadDay(manager.getDay());
         }
 
         private void NextDayButton_Click(object sender, RoutedEventArgs e)
         {
             // Prevent navigating into future days
-            if (selectedDate.Date >= DateTime.Today)
-                return;
+            if (manager.getDay().Date >= DateTime.Today)
+                return; 
 
-            selectedDate = selectedDate.AddDays(1);
-            LoadDay(selectedDate);
+            manager.addDay(1);
+            LoadDay(manager.getDay());
         }
+
+
         #endregion
 
 
