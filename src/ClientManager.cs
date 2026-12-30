@@ -55,6 +55,7 @@ namespace woop_app{
             strapClient = new StrapClient(this);
 
             bleClient.Pairable_Devices_Add += handlePairableDevices;
+            
 
             strapClient.history_complete += DoneReading;
 
