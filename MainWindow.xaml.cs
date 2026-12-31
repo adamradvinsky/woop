@@ -94,16 +94,16 @@ namespace woop_app
         private void TestButton_Click(object sender, RoutedEventArgs e){
             
 
-            // int[] fiveminavg = manager.dataBase.get_5_min_average(DateOnly.FromDateTime(selectedDate));
+            int[] fiveminavg = manager.dataBase.get_5_min_average(DateOnly.FromDateTime(manager.getDay()));
             
-            // int i = 0;
-            // foreach (var item in fiveminavg)
-            // {
-            //     Console.WriteLine(i + " 5minaverage: " + item);
-            //     i++;
-            // }
+            int i = 0;
+            foreach (var item in fiveminavg)
+            {
+                Console.WriteLine(i + " 5minaverage: " + item);
+                i++;
+            }
 
-            // DrawHrAvgGraph(fiveminavg);
+            DrawHrAvgGraph(fiveminavg);
         }
 
         #endregion

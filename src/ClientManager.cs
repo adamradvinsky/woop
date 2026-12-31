@@ -86,7 +86,16 @@ namespace woop_app{
 
         #endregion
 
-                
+        
+
+        // public int[] getfiveMinAvg(DateTime date){
+            
+            
+
+
+        // }
+
+
 
 
         public void handlePairableDevices(DeviceInformation info){
